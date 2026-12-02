@@ -12,6 +12,19 @@ it('should run job successfully with valid jobId and user email Id', function ()
         ->assertSuccessful();
 });
 
+it('should not leave the worker timeout alarm armed once the queue is empty', function () {
+    pcntl_alarm(0);
+
+    $user = $this->loginAsAdmin();
+
+    $exportJob = JobInstances::factory()->exportJob()->entityProduct()->create();
+
+    $this->artisan(sprintf('unopim:queue:work %s %s', $exportJob->id, $user->email))
+        ->assertSuccessful();
+
+    expect(pcntl_alarm(0))->toBe(0);
+})->skip(! function_exists('pcntl_alarm'), 'Requires the pcntl extension.');
+
 it('should fail when given queue invalid jobId', function () {
     $user = $this->loginAsAdmin();
 

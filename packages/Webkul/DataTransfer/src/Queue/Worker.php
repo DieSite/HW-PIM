@@ -41,12 +41,14 @@ class Worker extends BaseWorker
                 if ($options->rest > 0) {
                     $this->sleep($options->rest);
                 }
-            } else {
-                break;
             }
 
             if ($supportsAsyncSignals) {
                 $this->resetTimeoutHandler();
+            }
+
+            if (! $job) {
+                break;
             }
         }
     }
