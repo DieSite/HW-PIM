@@ -25,7 +25,7 @@ class CushionFilling
     /**
      * Stock fields a variant shares with its filling twin.
      */
-    private const STOCK_ATTRIBUTES = ['voorraad_eurogros', 'voorraad_5_korting_handmatig', 'voorraad_hw_5_korting', 'uitverkoop_15_korting'];
+    private const STOCK_ATTRIBUTES = ['voorraad_eurogros', 'voorraad_5_korting_handmatig', 'voorraad_brinker', 'voorraad_hw_5_korting', 'uitverkoop_15_korting'];
 
     public function __construct(private ProductService $productService) {}
 

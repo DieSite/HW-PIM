@@ -40,6 +40,7 @@ class FileBuffer
         'maat'                         => 'Maat',
         'onderkleed'                   => 'Onderkleed',
         'voorraad_eurogros'            => 'Voorraad Eurogros',
+        'voorraad_brinker'             => 'Voorraad Brinker',
         'voorraad_5_korting_handmatig' => 'voorraad 5% korting handmatig',
         'voorraad_5_korting'           => 'voorraad 5% korting',
         'voorraad_hw_5_korting'        => 'voorraad HW 5% korting',

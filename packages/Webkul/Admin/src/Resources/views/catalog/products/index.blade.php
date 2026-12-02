@@ -167,7 +167,7 @@
                             <p
                                 class="text-gray-600 dark:text-gray-300"
                             >
-                                @{{ Number(record.voorraad_5_korting !== 'null' ? record.voorraad_5_korting : 0) + Number(record.voorraad_5_korting_handmatig !== 'null' ? record.voorraad_5_korting_handmatig : 0) + Number(record.voorraad_eurogros  !== 'null' ? record.voorraad_eurogros : 0) }}
+                                @{{ Number(record.voorraad_5_korting !== 'null' ? record.voorraad_5_korting : 0) + Number(record.voorraad_5_korting_handmatig !== 'null' ? record.voorraad_5_korting_handmatig : 0) + Number(record.voorraad_eurogros  !== 'null' ? record.voorraad_eurogros : 0) + Number(record.voorraad_brinker != null && record.voorraad_brinker !== 'null' ? record.voorraad_brinker : 0) }}
                                 <span :class='{"text-white bg-green-600": record.voorraad_hw_5_korting > 0}'>(@{{ record.voorraad_hw_5_korting !== 'null' ? record.voorraad_hw_5_korting : 0 }})</span>
                             </p>
                         </div>

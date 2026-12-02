@@ -8,6 +8,7 @@ use App\Jobs\BulkSyncProductsWithBolComJob;
 use App\Jobs\GenerateAiDescriptionsJob;
 use App\Jobs\GenerateProductDescriptionJob;
 use App\Jobs\ImportProductsJob;
+use App\Jobs\ImportVoorraadBrinkerJob;
 use App\Jobs\ImportVoorraadEurogrosJob;
 use App\Jobs\MailHordeurenAnalysisReportJob;
 use App\Jobs\Middleware\DisconnectsIdleRedis;
@@ -52,6 +53,7 @@ function queueTimingJobFactories(): array
         GenerateAiDescriptionsJob::class       => fn () => new GenerateAiDescriptionsJob(1),
         GenerateProductDescriptionJob::class   => fn () => new GenerateProductDescriptionJob(1, ['beschrijving_l'], 1),
         ImportProductsJob::class               => fn () => new ImportProductsJob('products.xlsx'),
+        ImportVoorraadBrinkerJob::class        => fn () => new ImportVoorraadBrinkerJob(),
         ImportVoorraadEurogrosJob::class       => fn () => new ImportVoorraadEurogrosJob(),
         MailHordeurenAnalysisReportJob::class  => fn () => new MailHordeurenAnalysisReportJob('test@example.com', now()),
         NotifyMissingEurogrosEansJob::class    => fn () => new NotifyMissingEurogrosEansJob(CarbonImmutable::now()),

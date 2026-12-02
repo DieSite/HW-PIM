@@ -13,9 +13,9 @@ use Webkul\Product\Models\Product as WebkulProduct;
  *
  * A rug in the HW showroom (voorraad_hw_5_korting) ships in the showroom time
  * whatever its brand. Otherwise the brand rule of the parent's `merk` applies:
- * its in-stock time when the supplier has it (voorraad_eurogros or
- * voorraad_5_korting_handmatig), its out-of-stock time when not. Without a
- * rule the variant has no delivery time.
+ * its in-stock time when the supplier has it (voorraad_eurogros,
+ * voorraad_5_korting_handmatig or voorraad_brinker), its out-of-stock time
+ * when not. Without a rule the variant has no delivery time.
  *
  * The rules are edited on Tools → Levertijden. Every variant save recomputes
  * its delivery time (see AppServiceProvider), so stock imports keep it right;
@@ -37,7 +37,7 @@ class DeliveryTimeService
 
     public const SHOWROOM_STOCK = 'voorraad_hw_5_korting';
 
-    public const SUPPLIER_STOCK = ['voorraad_eurogros', 'voorraad_5_korting_handmatig'];
+    public const SUPPLIER_STOCK = ['voorraad_eurogros', 'voorraad_5_korting_handmatig', 'voorraad_brinker'];
 
     /**
      * @return array{showroom: ?string, brands: array<string, array{in_stock: ?string, out_of_stock: ?string}>}

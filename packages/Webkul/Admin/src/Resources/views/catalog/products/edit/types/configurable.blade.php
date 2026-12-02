@@ -993,7 +993,7 @@
                 },
 
                 supplierStock() {
-                    return this.stock('voorraad_eurogros') + this.stock('voorraad_5_korting_handmatig');
+                    return this.stock('voorraad_eurogros') + this.stock('voorraad_5_korting_handmatig') + this.stock('voorraad_brinker');
                 },
 
                 competition() {

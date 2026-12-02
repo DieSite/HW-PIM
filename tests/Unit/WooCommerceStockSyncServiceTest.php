@@ -2,18 +2,19 @@
 
 use App\Services\WooCommerceStockSyncService;
 
-it('sums the three stock sources and marks instock when positive', function () {
+it('sums the stock sources and marks instock when positive', function () {
     $update = WooCommerceStockSyncService::stockUpdateFromValues('ABC-123', [
         'common' => [
             'voorraad_eurogros'             => 5,
             'voorraad_5_korting_handmatig'  => 2,
+            'voorraad_brinker'              => 4,
             'voorraad_hw_5_korting'         => 1,
         ],
     ]);
 
     expect($update)->toBe([
         'sku'            => 'ABC-123',
-        'stock_quantity' => 8,
+        'stock_quantity' => 12,
         'stock_status'   => 'instock',
         'levertijd'      => '',
     ]);

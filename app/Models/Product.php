@@ -21,7 +21,7 @@ class Product extends \Webkul\Product\Models\Product
     public function scopeInStock($query)
     {
         return $query->where(function (Builder $q) {
-            foreach (['voorraad_eurogros', 'voorraad_5_korting_handmatig', 'voorraad_hw_5_korting', 'uitverkoop_15_korting'] as $field) {
+            foreach (['voorraad_eurogros', 'voorraad_5_korting_handmatig', 'voorraad_brinker', 'voorraad_hw_5_korting', 'uitverkoop_15_korting'] as $field) {
                 $q->orWhereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(`values`, '$.common.{$field}')) AS UNSIGNED) > 0");
             }
         });

@@ -41,6 +41,7 @@ it('resolves the delivery time of a variant', function (array $common, ?string $
     'showroom stock without a brand rule'   => [['voorraad_hw_5_korting' => '2'], 'Louis De Poortere', '2 tot 3 dagen'],
     'supplier stock (De Munk)'              => [['voorraad_5_korting_handmatig' => 3], 'De Munk', '1 tot 2 weken'],
     'supplier stock (Eurogros field)'       => [['voorraad_eurogros' => '4'], 'De Munk', '1 tot 2 weken'],
+    'supplier stock (Brinker field)'        => [['voorraad_brinker' => 2], 'De Munk', '1 tot 2 weken'],
     'no stock'                              => [['voorraad_eurogros' => 0, 'voorraad_hw_5_korting' => 'null'], 'De Munk', '8 tot 12 weken'],
     'Desso is always the same'              => [[], 'Desso', '1 tot 2 weken'],
     'brand without a rule and no showroom'  => [['voorraad_eurogros' => 5], 'Louis De Poortere', null],

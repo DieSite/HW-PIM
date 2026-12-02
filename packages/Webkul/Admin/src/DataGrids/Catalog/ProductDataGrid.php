@@ -2,6 +2,7 @@
 
 namespace Webkul\Admin\DataGrids\Catalog;
 
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Webkul\Attribute\Repositories\AttributeFamilyRepository;
@@ -36,7 +37,7 @@ class ProductDataGrid extends DataGrid implements ExportableInterface
     /**
      * Prepare query builder.
      *
-     * @return \Illuminate\Database\Query\Builder
+     * @return Builder
      */
     public function prepareQueryBuilder()
     {
@@ -59,6 +60,7 @@ class ProductDataGrid extends DataGrid implements ExportableInterface
                 'products.values->common->voorraad_5_korting as voorraad_5_korting',
                 'products.values->common->voorraad_5_korting_handmatig as voorraad_5_korting_handmatig',
                 'products.values->common->voorraad_eurogros as voorraad_eurogros',
+                'products.values->common->voorraad_brinker as voorraad_brinker',
                 'products.values->common->productnaam as productnaam',
                 'products.values->common->onderkleed as onderkleed',
                 'products.values->common->maat as maat',
@@ -120,6 +122,14 @@ class ProductDataGrid extends DataGrid implements ExportableInterface
         $this->addColumn([
             'index'      => 'voorraad_eurogros',
             'label'      => 'voorraad_eurogros',
+            'type'       => 'integer',
+            'searchable' => false,
+            'filterable' => false,
+            'sortable'   => false,
+        ]);
+        $this->addColumn([
+            'index'      => 'voorraad_brinker',
+            'label'      => 'voorraad_brinker',
             'type'       => 'integer',
             'searchable' => false,
             'filterable' => false,

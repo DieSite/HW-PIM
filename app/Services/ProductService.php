@@ -46,12 +46,14 @@ class ProductService
 
         $stockEurogros = $product->values['common']['voorraad_eurogros'] ?? 0;
         $stockDeMunk = $product->values['common']['voorraad_5_korting_handmatig'] ?? 0;
+        $stockBrinker = $product->values['common']['voorraad_brinker'] ?? 0;
         $stockHW = $product->values['common']['voorraad_hw_5_korting'] ?? 0;
         $stockSale = $product->values['common']['uitverkoop_15_korting'] ?? 0;
 
         $otherRugValues = $otherRug->values;
         $otherRugValues['common']['voorraad_eurogros'] = $stockEurogros;
         $otherRugValues['common']['voorraad_5_korting_handmatig'] = $stockDeMunk;
+        $otherRugValues['common']['voorraad_brinker'] = $stockBrinker;
         $otherRugValues['common']['voorraad_hw_5_korting'] = $stockHW;
         $otherRugValues['common']['uitverkoop_15_korting'] = $stockSale;
         $otherRug->values = $otherRugValues;

@@ -49,6 +49,7 @@ class WooCommerceStockSyncService
 
         $quantity = (int) ($common['voorraad_eurogros'] ?? 0)
             + (int) ($common['voorraad_5_korting_handmatig'] ?? 0)
+            + (int) ($common['voorraad_brinker'] ?? 0)
             + (int) ($common['voorraad_hw_5_korting'] ?? 0);
 
         return [

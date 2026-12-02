@@ -345,11 +345,12 @@ class Exporter extends AbstractExporter
 
         $voorraadEurogros = $item['values']['common']['voorraad_eurogros'] ?? 0;
         $voorraadDeMunk = $item['values']['common']['voorraad_5_korting_handmatig'] ?? 0;
+        $voorraadBrinker = $item['values']['common']['voorraad_brinker'] ?? 0;
         $voorraadHW = $item['values']['common']['voorraad_hw_5_korting'] ?? 0;
         $uitverkoop = $item['values']['common']['uitverkoop_15_korting'] ?? 0;
 
         $formatted['manage_stock'] = true;
-        $formatted['stock_quantity'] = $voorraadEurogros + $voorraadDeMunk + $voorraadHW;
+        $formatted['stock_quantity'] = $voorraadEurogros + $voorraadDeMunk + $voorraadBrinker + $voorraadHW;
         $formatted['stock_status'] = $formatted['stock_quantity'] > 0 ? 'instock' : 'onbackorder';
         $formatted['backorders'] = 'yes';
 
@@ -1248,9 +1249,10 @@ class Exporter extends AbstractExporter
         foreach (Arr::get($item, 'variants', []) as $variant) {
             $voorraadEurogros = $variant['values']['common']['voorraad_eurogros'] ?? 0;
             $voorraadDeMunk = $variant['values']['common']['voorraad_5_korting_handmatig'] ?? 0;
+            $voorraadBrinker = $variant['values']['common']['voorraad_brinker'] ?? 0;
             $voorraadHW = $variant['values']['common']['voorraad_hw_5_korting'] ?? 0;
 
-            $stock = $voorraadEurogros + $voorraadDeMunk + $voorraadHW;
+            $stock = $voorraadEurogros + $voorraadDeMunk + $voorraadBrinker + $voorraadHW;
 
             if ($stock > 0) {
                 $isVoorraadkorting = true;

@@ -25,6 +25,7 @@ class ProductSyncDispatcher
     private const STOCK_ATTRIBUTES = [
         'voorraad_eurogros',
         'voorraad_5_korting_handmatig',
+        'voorraad_brinker',
         'voorraad_hw_5_korting',
         'uitverkoop_15_korting',
     ];

@@ -1,0 +1,151 @@
+<?php
+
+namespace App\Services;
+
+use App\Jobs\SyncWooCommerceStockJob;
+use App\Models\BolComCredential;
+use App\Models\Product;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+/**
+ * Writes Brinker's free stock into values.common.voorraad_brinker.
+ *
+ * A Brinker product is matched on its `barcode` against our EAN, like the
+ * Eurogros import; an EAN usually matches a rug and its "met onderkleed" twin.
+ * A product whose EAN Brinker no longer lists drops to 0, so stock never
+ * outlives the feed. Only products whose stock changed are saved, which
+ * recomputes their delivery time (see DeliveryTimeService), and are pushed to
+ * WooCommerce and Bol.com.
+ */
+class BrinkerVoorraadSync
+{
+    public const ATTRIBUTE = 'voorraad_brinker';
+
+    public function __construct(private ProductService $productService) {}
+
+    /**
+     * @param  list<array<string, mixed>>  $brinkerProducts  As returned by BrinkerApiClient::products()
+     * @return array{brinker_products: int, matched_eans: int, unmatched_eans: int, updated: int, zeroed: int}
+     */
+    public function sync(array $brinkerProducts): array
+    {
+        if ($brinkerProducts === []) {
+            throw new RuntimeException('Brinker returned no products; refusing to zero all Brinker stock.');
+        }
+
+        $stockByEan = self::stockByEan($brinkerProducts);
+
+        $matched = $this->productsWithEan(array_keys($stockByEan));
+        $matchedIds = $matched->pluck('id')->all();
+
+        $stale = Product::query()
+            ->whereRaw("CAST(JSON_UNQUOTE(JSON_EXTRACT(`values`, '$.common.".self::ATTRIBUTE."')) AS SIGNED) > 0")
+            ->whereNotIn('id', $matchedIds)
+            ->get();
+
+        $bolCredentials = BolComCredential::all()->all();
+        $stockUpdates = [];
+        $updated = 0;
+        $zeroed = 0;
+
+        foreach ($matched as $product) {
+            if ($this->apply($product, $stockByEan[self::ean($product)] ?? 0, $bolCredentials, $stockUpdates)) {
+                $updated++;
+            }
+        }
+
+        foreach ($stale as $product) {
+            if ($this->apply($product, 0, $bolCredentials, $stockUpdates)) {
+                $zeroed++;
+            }
+        }
+
+        foreach (array_chunk($stockUpdates, WooCommerceStockSyncService::BATCH_SIZE) as $batch) {
+            SyncWooCommerceStockJob::dispatch($batch);
+        }
+
+        $matchedEans = $matched->map(fn (Product $product): string => self::ean($product))->unique()->count();
+
+        return [
+            'brinker_products' => count($brinkerProducts),
+            'matched_eans'     => $matchedEans,
+            'unmatched_eans'   => count($stockByEan) - $matchedEans,
+            'updated'          => $updated,
+            'zeroed'           => $zeroed,
+        ];
+    }
+
+    /**
+     * Free stock per barcode. Products without a barcode cannot be matched;
+     * a barcode listed twice keeps its highest stock.
+     *
+     * @param  list<array<string, mixed>>  $brinkerProducts
+     * @return array<string, int>
+     */
+    public static function stockByEan(array $brinkerProducts): array
+    {
+        $stock = [];
+
+        foreach ($brinkerProducts as $brinkerProduct) {
+            $barcode = trim((string) ($brinkerProduct['barcode'] ?? ''));
+
+            if ($barcode === '') {
+                continue;
+            }
+
+            $quantity = max(0, (int) floor((float) ($brinkerProduct['free_qty'] ?? 0)));
+            $stock[$barcode] = max($stock[$barcode] ?? 0, $quantity);
+        }
+
+        return $stock;
+    }
+
+    /**
+     * @param  list<string>  $eans
+     * @return Collection<int, Product>
+     */
+    private function productsWithEan(array $eans): Collection
+    {
+        return collect($eans)
+            ->chunk(500)
+            ->flatMap(fn (Collection $chunk): Collection => Product::query()
+                ->whereIn(DB::raw("JSON_UNQUOTE(JSON_EXTRACT(`values`, '$.common.ean'))"), $chunk->values()->all())
+                ->get())
+            ->values();
+    }
+
+    /**
+     * @param  array<int, BolComCredential>  $bolCredentials
+     * @param  array<int, array{sku: ?string, stock_quantity: int, stock_status: string, levertijd: string}>  $stockUpdates
+     */
+    private function apply(Product $product, int $quantity, array $bolCredentials, array &$stockUpdates): bool
+    {
+        $values = $product->values;
+
+        if (! is_array($values) || ! isset($values['common'])) {
+            return false;
+        }
+
+        $current = $values['common'][self::ATTRIBUTE] ?? null;
+
+        if ((int) $current === $quantity && ($current !== null || $quantity === 0)) {
+            return false;
+        }
+
+        $values['common'][self::ATTRIBUTE] = $quantity;
+        $product->values = $values;
+        $product->save();
+
+        $stockUpdates[] = WooCommerceStockSyncService::buildStockUpdate($product);
+        $this->productService->triggerBolSync($product, $bolCredentials, [], true);
+
+        return true;
+    }
+
+    private static function ean(Product $product): string
+    {
+        return (string) ($product->values['common']['ean'] ?? '');
+    }
+}

@@ -55,13 +55,13 @@ class Product extends Model implements HistoryAuditable, PresentableHistoryInter
         'bol_com_sync'          => 'boolean',
         'bol_com_credential_id' => 'integer',
         'bol_com_reference'     => 'string',
-        'bol_price_override'    => 'decimal:2'
+        'bol_price_override'    => 'decimal:2',
     ];
 
     /**
      * The type of product.
      *
-     * @var \Webkul\Product\Type\AbstractType
+     * @var AbstractType
      */
     protected $typeInstance;
 
@@ -110,7 +110,7 @@ class Product extends Model implements HistoryAuditable, PresentableHistoryInter
      * Get type instance.
      *
      *
-     * @throws \Exception
+     * @throws Exception
      */
     public function getTypeInstance(): AbstractType
     {
@@ -176,7 +176,7 @@ class Product extends Model implements HistoryAuditable, PresentableHistoryInter
      * @param  Group  $group
      * @param  bool  $skipSuperAttribute
      *
-     * @throws \Exception
+     * @throws Exception
      */
     public function getEditableAttributes($group = null, $skipSuperAttribute = true): Collection
     {
@@ -260,7 +260,7 @@ class Product extends Model implements HistoryAuditable, PresentableHistoryInter
      * Overrides the default Eloquent query builder.
      *
      * @param  \Illuminate\Database\Query\Builder  $query
-     * @return \Webkul\Product\Database\Eloquent\Builder
+     * @return Builder
      */
     public function newEloquentBuilder($query)
     {
@@ -331,7 +331,7 @@ class Product extends Model implements HistoryAuditable, PresentableHistoryInter
     }
 
     /**
-     * Scope: products that have total stock > 0 across all three inventory sources.
+     * Scope: products that have total stock > 0 across all inventory sources.
      *
      * @param  \Illuminate\Database\Eloquent\Builder  $query
      * @return \Illuminate\Database\Eloquent\Builder
@@ -341,6 +341,7 @@ class Product extends Model implements HistoryAuditable, PresentableHistoryInter
         return $query->whereRaw(
             "COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(`values`, '$.common.voorraad_eurogros')) AS DECIMAL(10,2)), 0) +
              COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(`values`, '$.common.voorraad_5_korting_handmatig')) AS DECIMAL(10,2)), 0) +
+             COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(`values`, '$.common.voorraad_brinker')) AS DECIMAL(10,2)), 0) +
              COALESCE(CAST(JSON_UNQUOTE(JSON_EXTRACT(`values`, '$.common.voorraad_hw_5_korting')) AS DECIMAL(10,2)), 0) > 0"
         );
     }
