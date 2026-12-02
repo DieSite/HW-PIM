@@ -38,6 +38,8 @@ class ImportVoorraadBrinkerJob implements ShouldQueue
 
     public int $maxExceptions = 1;
 
+    public function __construct(public bool $forceWooCommerceSync = false) {}
+
     /**
      * @return array<int, object>
      */
@@ -50,7 +52,7 @@ class ImportVoorraadBrinkerJob implements ShouldQueue
     {
         Log::info('ImportVoorraadBrinkerJob: starting (attempt '.$this->attempts().')');
 
-        $summary = $sync->sync($client->products());
+        $summary = $sync->sync($client->products(), $this->forceWooCommerceSync);
 
         Log::info('ImportVoorraadBrinkerJob: completed', $summary);
     }

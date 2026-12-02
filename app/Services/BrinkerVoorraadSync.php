@@ -18,6 +18,9 @@ use RuntimeException;
  * outlives the feed. Only products whose stock changed are saved, which
  * recomputes their delivery time (see DeliveryTimeService), and are pushed to
  * WooCommerce and Bol.com.
+ *
+ * With $forceWooCommerceSync the parent of every matched or zeroed product is
+ * also queued for the full WooCommerce product sync, changed or not.
  */
 class BrinkerVoorraadSync
 {
@@ -27,9 +30,9 @@ class BrinkerVoorraadSync
 
     /**
      * @param  list<array<string, mixed>>  $brinkerProducts  As returned by BrinkerApiClient::products()
-     * @return array{brinker_products: int, matched_eans: int, unmatched_eans: int, updated: int, zeroed: int}
+     * @return array{brinker_products: int, matched_eans: int, unmatched_eans: int, updated: int, zeroed: int, wc_synced_parents: int}
      */
-    public function sync(array $brinkerProducts): array
+    public function sync(array $brinkerProducts, bool $forceWooCommerceSync = false): array
     {
         if ($brinkerProducts === []) {
             throw new RuntimeException('Brinker returned no products; refusing to zero all Brinker stock.');
@@ -66,14 +69,17 @@ class BrinkerVoorraadSync
             SyncWooCommerceStockJob::dispatch($batch);
         }
 
+        $syncedParents = $forceWooCommerceSync ? $this->queueWooCommerceSync($matched->concat($stale)) : 0;
+
         $matchedEans = $matched->map(fn (Product $product): string => self::ean($product))->unique()->count();
 
         return [
-            'brinker_products' => count($brinkerProducts),
-            'matched_eans'     => $matchedEans,
-            'unmatched_eans'   => count($stockByEan) - $matchedEans,
-            'updated'          => $updated,
-            'zeroed'           => $zeroed,
+            'brinker_products'  => count($brinkerProducts),
+            'matched_eans'      => $matchedEans,
+            'unmatched_eans'    => count($stockByEan) - $matchedEans,
+            'updated'           => $updated,
+            'zeroed'            => $zeroed,
+            'wc_synced_parents' => $syncedParents,
         ];
     }
 
@@ -100,6 +106,25 @@ class BrinkerVoorraadSync
         }
 
         return $stock;
+    }
+
+    /**
+     * Queue the full WooCommerce sync of each product's parent, once per
+     * parent. A product without a parent has nothing to sync on its own.
+     *
+     * @param  Collection<int, Product>  $products
+     */
+    private function queueWooCommerceSync(Collection $products): int
+    {
+        $parentIds = $products->pluck('parent_id')->filter()->unique()->values()->all();
+
+        $parents = Product::query()->with('variants')->whereIn('id', $parentIds)->get();
+
+        foreach ($parents as $parent) {
+            $this->productService->triggerWCSyncForParent($parent);
+        }
+
+        return $parents->count();
     }
 
     /**

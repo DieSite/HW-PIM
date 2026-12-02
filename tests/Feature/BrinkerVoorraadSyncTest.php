@@ -5,6 +5,7 @@ use App\Jobs\ImportVoorraadBrinkerJob;
 use App\Jobs\SyncWooCommerceStockJob;
 use App\Models\DeliveryTimeRule;
 use App\Models\Product;
+use App\Models\WooCommerceSyncQueueEntry;
 use App\Services\BrinkerVoorraadSync;
 use App\Services\DeliveryTimeService;
 use Illuminate\Http\Client\Request;
@@ -86,7 +87,7 @@ it('writes brinker stock to every product with the ean and pushes it to woocomme
     expect($rug->fresh()->values['common']['voorraad_brinker'])->toBe(7)
         ->and($twin->fresh()->values['common']['voorraad_brinker'])->toBe(7)
         ->and($other->fresh()->values['common'])->not->toHaveKey('voorraad_brinker')
-        ->and($summary)->toBe(['brinker_products' => 2, 'matched_eans' => 1, 'unmatched_eans' => 1, 'updated' => 2, 'zeroed' => 0]);
+        ->and($summary)->toBe(['brinker_products' => 2, 'matched_eans' => 1, 'unmatched_eans' => 1, 'updated' => 2, 'zeroed' => 0, 'wc_synced_parents' => 0]);
 
     Queue::assertPushed(SyncWooCommerceStockJob::class, function (SyncWooCommerceStockJob $job) use ($rug): bool {
         $update = collect($job->updates)->firstWhere('sku', $rug->sku);
@@ -164,4 +165,35 @@ it('queues the sync from the command by default', function () {
     $this->artisan('import:brinker-voorraad')->assertSuccessful();
 
     Queue::assertPushed(ImportVoorraadBrinkerJob::class);
+});
+
+it('queues the full woocommerce sync of every brinker parent when forced, changed or not', function () {
+    $parent = makeBrinkerProduct(['merk' => 'Brinker']);
+    makeBrinkerProduct(['ean' => '8719612000008', 'voorraad_brinker' => 3], $parent->id);
+    makeBrinkerProduct(['ean' => '8719612000008', 'voorraad_brinker' => 3, 'onderkleed' => 'Met onderkleed'], $parent->id);
+    $goneParent = makeBrinkerProduct(['merk' => 'Brinker']);
+    makeBrinkerProduct(['ean' => '8719612000009', 'voorraad_brinker' => 1], $goneParent->id);
+
+    $summary = app(BrinkerVoorraadSync::class)->sync([brinkerApiProduct('8719612000008', 3)], forceWooCommerceSync: true);
+
+    expect($summary['updated'])->toBe(0)
+        ->and($summary['zeroed'])->toBe(1)
+        ->and($summary['wc_synced_parents'])->toBe(2)
+        ->and(WooCommerceSyncQueueEntry::query()->pluck('product_id')->sort()->values()->all())->toBe([$parent->id, $goneParent->id]);
+});
+
+it('does not queue the full woocommerce sync unless forced', function () {
+    $parent = makeBrinkerProduct(['merk' => 'Brinker']);
+    makeBrinkerProduct(['ean' => '8719612000010'], $parent->id);
+
+    $summary = app(BrinkerVoorraadSync::class)->sync([brinkerApiProduct('8719612000010', 5)]);
+
+    expect($summary['wc_synced_parents'])->toBe(0)
+        ->and(WooCommerceSyncQueueEntry::query()->count())->toBe(0);
+});
+
+it('passes the force option from the command to the job', function () {
+    $this->artisan('import:brinker-voorraad', ['--force-wc-sync' => true])->assertSuccessful();
+
+    Queue::assertPushed(ImportVoorraadBrinkerJob::class, fn (ImportVoorraadBrinkerJob $job): bool => $job->forceWooCommerceSync);
 });
