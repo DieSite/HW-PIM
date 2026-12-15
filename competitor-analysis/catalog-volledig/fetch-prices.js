@@ -116,11 +116,28 @@ function withVanaf(priceStr, shopCfg) {
   return `Vanaf ${priceStr}`;
 }
 
+/** Onder dit aantal opgehaalde pagina's zegt "geen enkele prijs" nog niets. */
+const SILENT_MIN_PAGES = 20;
+
+/**
+ * Of een winkel stil kapot is: genoeg pagina's opgehaald, geen enkele prijs.
+ *
+ * Een pagina zonder prijs schrijft 'n.v.t.', en dat overschrijft een echte
+ * prijs nooit (sticky). Verandert een winkel zijn pagina-opbouw, dan blijven
+ * dus de oude prijzen staan zonder ooit ververst te worden, en eindigde de
+ * run gewoon met ✅. Zo bleven karpettenkelder.nl (nieuwe maatknoppen) en
+ * kleed.nl (naar Shopify) in november 2026 wekenlang onopgemerkt stil.
+ */
+function isSilentShop(pagesFetched, pricesFound) {
+  return pagesFetched >= SILENT_MIN_PAGES && pricesFound === 0;
+}
+
+/** @returns {Promise<string|null>} de vastgelegde prijs, of null als er geen was */
 async function fetchOne(db, entry, shopCfg, url) {
   let html;
   try { html = await getText(url); } catch (e) {
     recordPrice(db, entry.sku, shopCfg.key, 'n.v.t.', url);
-    return;
+    return null;
   }
 
   // Titel-guard: de slug waarop geïndexeerd is mist soms het dessinnummer dat
@@ -131,7 +148,7 @@ async function fetchOne(db, entry, shopCfg, url) {
     // 'n.v.t.' te schrijven, dat de sticky recordPrice zou negeren.
     deletePrice(db, entry.sku, shopCfg.key);
     recordPrice(db, entry.sku, shopCfg.key, 'n.v.t.', null);
-    return;
+    return null;
   }
 
   let priceStr = null;
@@ -145,6 +162,7 @@ async function fetchOne(db, entry, shopCfg, url) {
   }
 
   recordPrice(db, entry.sku, shopCfg.key, priceStr ?? 'n.v.t.', url);
+  return isRealPrice(priceStr) ? priceStr : null;
 }
 
 // ── Hoofd-orchestrator ────────────────────────────────────────────────────────
@@ -208,13 +226,20 @@ async function main() {
       tasks.push(enqueue(() => fetchOne(db, entry, shopCfg, url)));
     }
 
-    let done = 0;
+    let done = 0, found = 0;
     const total = tasks.length;
-    await Promise.all(tasks.map(t => t.then(() => {
+    await Promise.all(tasks.map(t => t.then(price => {
       done++;
+      if (price) found++;
       if (done % 100 === 0) process.stdout.write(`\r  ${done}/${total}`);
     })));
-    console.log(`\r  ✅ ${done} prijzen gefetcht`);
+
+    if (isSilentShop(done, found)) {
+      console.error(`\r  ❌ ${shopCfg.key}: ${done} pagina's opgehaald maar geen enkele prijs gevonden — waarschijnlijk is de pagina-opbouw veranderd (getPrijs in shops.js). De oude prijzen blijven staan maar worden niet ververst.`);
+      process.exitCode = 1;
+    } else {
+      console.log(`\r  ✅ ${done} pagina's opgehaald, ${found} met prijs`);
+    }
     await sleep(500);
   }
 
@@ -223,4 +248,4 @@ async function main() {
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { findUrl, urlFitsEntry, extraNameWords, withVanaf };
+module.exports = { findUrl, urlFitsEntry, extraNameWords, withVanaf, isSilentShop };

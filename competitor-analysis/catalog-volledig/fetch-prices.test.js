@@ -7,7 +7,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const { withVanaf } = require('./fetch-prices');
+const { withVanaf, isSilentShop } = require('./fetch-prices');
 const { CUSTOM_SHOPS } = require('./shops');
 const { filterByKeywords } = require('./indexers/sitemap');
 
@@ -56,4 +56,14 @@ test('kleed.nl is een Shopify-winkel en onlineslaapcomfort.nl doet niet meer mee
   assert.ok(RETIRED_SHOPS.some(s => s.key === 'onlineslaapcomfort.nl'));
   assert.ok(!active.some(s => s.key === 'onlineslaapcomfort.nl'));
   assert.ok(!ALL_SHOP_KEYS.includes('onlineslaapcomfort.nl'));
+});
+
+test('een winkel die veel pagina\'s ophaalt maar geen enkele prijs vindt, is stil kapot', () => {
+  // karpettenkelder.nl, november 2026: 2.158 pagina's, 0 prijzen, en toch ✅.
+  assert.strictEqual(isSilentShop(2158, 0), true);
+  assert.strictEqual(isSilentShop(20, 0), true);
+  // Eén prijs is genoeg: dan werkt de prijslezer nog.
+  assert.strictEqual(isSilentShop(2158, 1), false);
+  // Een handvol pagina's zonder prijs zegt nog niets.
+  assert.strictEqual(isSilentShop(3, 0), false);
 });
