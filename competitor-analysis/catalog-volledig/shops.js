@@ -549,12 +549,22 @@ const CUSTOM_SHOPS = [
   },
 
   // ── detafelaar.nl (Magento 2, "Vanaf" only) ───────────────────────────────
+  // De sitemap is in december 2026 verdwenen (404, ook op de gebruikelijke
+  // Magento-paden) en de merkpagina's van LDP en Desso bestaan niet meer.
+  // Bron is nu de Eurogros-categorie (~134 kleden over 5 pagina's, ?p=N).
+  // Die bevat alleen Eurogros, maar de slugs dragen geen merk
+  // ("colorado-vloerkleed-7777-…-1019531"), dus geen brandKeys-voorfilter en
+  // detectBrand geeft altijd Eurogros; de modelguards doen het echte werk.
   {
     key:        'detafelaar.nl',
     base:       'https://www.detafelaar.nl',
-    brands:     ['Eurogros', 'Louis De Poortere', 'Desso'],
-    sitemapUrl: 'https://www.detafelaar.nl/sitemap.xml',
-    brandKeys:  ['eurogros', 'poortere', 'desso', 'aspen', 'anaheim', 'twilight', 'richmond', 'spectrum', 'love-shaggy', 'arizona', 'allison'],
+    brands:     ['Eurogros'],
+    listUrl:    'https://www.detafelaar.nl/vloerkleden/eurogros',
+    listPages:  10,
+    listPageParam: 'p',
+    // Productpagina's staan in de root en eindigen op hun Magento-id.
+    linkRe:     /https:\/\/www\.detafelaar\.nl\/[a-z0-9-]+-\d{6,}(?=["'])/,
+    brandKeys:  undefined,
     getPrijs(html, _w, _h) {
       // Detafelaar heeft geen per-maat prijs: alles is "Vanaf"
       // Prijs staat in class="price" (met NBSP voor het bedrag)
@@ -564,11 +574,8 @@ const CUSTOM_SHOPS = [
       return p ? `Vanaf ${p}` : null;
     },
     vanaf: true,  // markeer zodat Excel niet kleurt
-    detectBrand(url) {
-      if (/eurogros|aspen|anaheim|twilight|richmond|spectrum|love-shaggy|arizona|allison/i.test(url)) return 'Eurogros';
-      if (/poortere/i.test(url)) return 'Louis De Poortere';
-      if (/desso/i.test(url))    return 'Desso';
-      return null;
+    detectBrand() {
+      return 'Eurogros';
     },
   },
 

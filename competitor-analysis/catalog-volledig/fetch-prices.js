@@ -18,7 +18,7 @@
 const path = require('path');
 const { openDb, getIndexForShop, recordPrice, deletePrice, unpricedSkus, findInIndex } = require('./storage');
 const { loadCatalog }  = require('./catalog');
-const { normBrand, normModel, isRealPrice, fmtEuro, detectShape, modelIdentityMatches, pageMatchesEntry, identityOptionsFor, applyWordAliases } = require('./normalize');
+const { normBrand, normModel, isRealPrice, isVanaf, fmtEuro, detectShape, modelIdentityMatches, pageMatchesEntry, identityOptionsFor, applyWordAliases } = require('./normalize');
 const { getText, createQueue, sleep } = require('./http');
 const { extractJsonLdPrice, parsePriceStr } = require('./indexers/sitemap');
 const { CUSTOM_SHOPS } = require('./shops');
@@ -106,6 +106,16 @@ function findUrl(db, shop, entry, requireDiscriminator = false, shopCfg = null) 
 }
 
 /** Fetch prijs voor één (entry, shopCfg, url). */
+/**
+ * Markeer de prijs van een vanaf-shop als "Vanaf €…" (de import negeert die,
+ * het is de prijs van de kleinste maat). getPrijs van zo'n shop zet het er
+ * vaak zelf al voor (zie shops.js); nog een keer gaf "Vanaf Vanaf € 220,00".
+ */
+function withVanaf(priceStr, shopCfg) {
+  if (!priceStr || !shopCfg.vanaf || isVanaf(priceStr)) return priceStr;
+  return `Vanaf ${priceStr}`;
+}
+
 async function fetchOne(db, entry, shopCfg, url) {
   let html;
   try { html = await getText(url); } catch (e) {
@@ -129,11 +139,9 @@ async function fetchOne(db, entry, shopCfg, url) {
   if (shopCfg.fromUrl) {
     // Maat zit in URL; prijs ophalen via JSON-LD
     const p = extractJsonLdPrice(html);
-    priceStr = p ? fmtEuro(p) : null;
-    if (shopCfg.vanaf) priceStr = priceStr ? `Vanaf ${priceStr}` : null;
+    priceStr = withVanaf(p ? fmtEuro(p) : null, shopCfg);
   } else if (shopCfg.getPrijs) {
-    priceStr = shopCfg.getPrijs(html, entry.widthCm, entry.heightCm, entry.shape);
-    if (priceStr && shopCfg.vanaf) priceStr = `Vanaf ${priceStr}`;
+    priceStr = withVanaf(shopCfg.getPrijs(html, entry.widthCm, entry.heightCm, entry.shape), shopCfg);
   }
 
   recordPrice(db, entry.sku, shopCfg.key, priceStr ?? 'n.v.t.', url);
@@ -215,4 +223,4 @@ async function main() {
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(1); });
 
-module.exports = { findUrl, urlFitsEntry, extraNameWords };
+module.exports = { findUrl, urlFitsEntry, extraNameWords, withVanaf };
