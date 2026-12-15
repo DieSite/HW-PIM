@@ -210,6 +210,28 @@ test('loadCatalog geeft elke entry een vorm en prijst ovaal/rond niet als rechth
   }
 });
 
+test('karpettenkelder leest de maatknoppen van na november 2026 (prijs vóór data-titel, op de input)', () => {
+  const { CUSTOM_SHOPS } = require('./shops');
+  const kk = CUSTOM_SHOPS.find(s => s.key === 'karpettenkelder.nl');
+
+  // Echte markup van karpettenkelder.nl, 15-12-2026 (Twilight 2211).
+  const html = `
+    <input type="radio" id="ctrlMaatId_69" name="CardItem.MaatId" value="69" data-prijs="85.00" data-m2="0.58" data-titel="63 x 130" checked />
+    <input type="radio" id="ctrlMaatId_20" name="CardItem.MaatId" value="20" data-prijs="409.00" data-m2="4.3" data-titel="200 rond &#xD8;" />
+    <input type="radio" id="ctrlMaatId_21" name="CardItem.MaatId" value="21" data-prijs="385.00" data-m2="4.3" data-titel="200 x 200 rechthoek" />
+    <input type="radio" id="ctrlMaatId_23" name="CardItem.MaatId" value="23" data-prijs="559.00" data-m2="4.38" data-titel="200 x 290 rechthoek" />
+    <input type="radio" id="ctrlMaatId_187" name="CardItem.MaatId" value="187" data-prijs="585.00" data-m2="4.38" data-titel="200 x 290 ovaal" />
+    <input type="radio" id="ctrlMaatId_44" name="CardItem.MaatId" value="44" data-prijs="1199.00" data-titel="160 x 230 core speciale vorm" />`;
+
+  assert.equal(kk.getPrijs(html, 200, 290, 'rechthoek'), '€ 559,00');
+  assert.equal(kk.getPrijs(html, 63, 130, 'rechthoek'), '€ 85,00');
+  assert.equal(kk.getPrijs(html, 200, 290, 'ovaal'), '€ 585,00');
+  assert.equal(kk.getPrijs(html, 200, 200, 'rond'), '€ 409,00');
+  assert.equal(kk.getPrijs(html, 200, 200, 'rechthoek'), '€ 385,00');
+  assert.equal(kk.getPrijs(html, 160, 230, 'rechthoek'), null);
+  assert.equal(kk.getPrijs(html, 250, 300, 'rechthoek'), null);
+});
+
 test('karpettenkelder prijst een maat zonder vormwoord als rechthoek, maar geen speciale vorm', () => {
   const { CUSTOM_SHOPS } = require('./shops');
   const kk = CUSTOM_SHOPS.find(s => s.key === 'karpettenkelder.nl');
@@ -753,9 +775,9 @@ test('woonwebwinkel: prijs = basis + toeslag of korting van de maatoptie', () =>
 });
 
 test('onlineslaapcomfort: kleden-URL, maat, merk en vertaalde collectienamen', () => {
-  const { CUSTOM_SHOPS } = require('./shops');
+  const { CUSTOM_SHOPS, RETIRED_SHOPS } = require('./shops');
   const { applyWordAliases } = require('./normalize');
-  const shop = CUSTOM_SHOPS.find(s => s.key === 'onlineslaapcomfort.nl');
+  const shop = [...CUSTOM_SHOPS, ...RETIRED_SHOPS].find(s => s.key === 'onlineslaapcomfort.nl');
   const u = slug => `https://www.onlineslaapcomfort.nl/${slug}`;
 
   assert.equal(shop.urlFilter.test(u('dekbed-wassen')), false);
@@ -782,8 +804,8 @@ test('mustHave en mustNotHave kennen kleuren in een andere taal (zwart = black)'
 
 test('fetch-prices kiest bij één pagina per maat de URL met de juiste maat', () => {
   const { urlFitsEntry } = require('./fetch-prices');
-  const { CUSTOM_SHOPS } = require('./shops');
-  const shop = CUSTOM_SHOPS.find(s => s.key === 'onlineslaapcomfort.nl');
+  const { CUSTOM_SHOPS, RETIRED_SHOPS } = require('./shops');
+  const shop = [...CUSTOM_SHOPS, ...RETIRED_SHOPS].find(s => s.key === 'onlineslaapcomfort.nl');
   const entry = { widthCm: 200, heightCm: 290, shape: 'rechthoek' };
   assert.equal(urlFitsEntry('https://www.onlineslaapcomfort.nl/anaheim-3243-160x230-5414452088045', entry, shop), false);
   assert.equal(urlFitsEntry('https://www.onlineslaapcomfort.nl/anaheim-3243-200x290-5414452088052', entry, shop), true);
@@ -991,8 +1013,8 @@ test('Brinker: zonder kleurnummer moet de concurrent elk woord van ons model noe
 
 test('audit-prices oordeelt met dezelfde winkelkennis als de scrapers', () => {
   const { judge } = require('./audit-prices');
-  const { CUSTOM_SHOPS } = require('./shops');
-  const cfg = key => CUSTOM_SHOPS.find(s => s.key === key);
+  const { CUSTOM_SHOPS, RETIRED_SHOPS } = require('./shops');
+  const cfg = key => [...CUSTOM_SHOPS, ...RETIRED_SHOPS].find(s => s.key === key);
   const entry = (m, shape = 'rechthoek', widthCm = 200, heightCm = 280) => ({ normModel: normModel(m), mustHave: [], shape, widthCm, heightCm });
 
   // onlineslaapcomfort.nl machinevertaalt de collectie; de indexer past de

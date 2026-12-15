@@ -162,6 +162,16 @@ const SHOPIFY_SHOPS = [
     brands:      ['Brinker'],
     pageDelayMs: 5000,
   },
+  {
+    // Tot november 2026 Lightspeed (custom shop met getPrijs op de
+    // variant-JSON); nu Shopify, en de oude regex vond niets meer. Vendors
+    // zijn schone merknamen ("Mart Visser", "Feelgood By Brinker"), maten
+    // staan in de varianttitel ("160 x 230 cm - (M)", plus "Maatwerk").
+    key:         'kleed.nl',
+    base:        'https://www.kleed.nl',
+    brands:      ['Mart Visser', 'Brinker'],
+    pageDelayMs: 1500,
+  },
 ];
 
 // ── WooCommerce ───────────────────────────────────────────────────────────────
@@ -248,6 +258,33 @@ const WOOCOMMERCE_SHOPS = [
 
 // ── Custom shops (sitemap + regex) ────────────────────────────────────────────
 
+/**
+ * De maatkeuzes van een karpettenkelder.nl-productpagina als { title, prijs }.
+ *
+ * Sinds november 2026 staan titel én prijs op de radio zelf, met de prijs
+ * eerst en de titel als `data-titel`:
+ *   <input … data-prijs="559.00" … data-titel="200 x 290 rechthoek" />
+ * Daarvoor stond de titel als `data-title` op de omringende <li> en de prijs
+ * op de input erna. De oude regex zocht alleen dat, vond niets meer en hield
+ * de winkel wekenlang stil (sticky prijzen, dus geen foutmelding).
+ * De titel wordt genormaliseerd: kleine letters, zonder Ø, enkele spaties.
+ */
+function karpettenkelderMaten(html) {
+  const norm = t => t.replace(/&#xD8;|&#216;|Ø|ø/gi, '').replace(/\s+/g, ' ').trim().toLowerCase();
+  const maten = [];
+
+  for (const tag of html.match(/<input\b[^>]*\bdata-prijs="[\d.,]+"[^>]*>/gi) ?? []) {
+    const title = tag.match(/\bdata-tit(?:el|le)="([^"]*)"/i);
+    if (title) maten.push({ title: norm(title[1]), prijs: tag.match(/\bdata-prijs="([\d.,]+)"/i)[1] });
+  }
+  if (maten.length) return maten;
+
+  for (const m of html.matchAll(/data-title="([^"]*)"[\s\S]{0,600}?data-prijs="([\d.,]+)"/gi)) {
+    maten.push({ title: norm(m[1]), prijs: m[2] });
+  }
+  return maten;
+}
+
 const CUSTOM_SHOPS = [
   // ── karpettenkelder.nl ──────────────────────────────────────────────────
   {
@@ -256,17 +293,18 @@ const CUSTOM_SHOPS = [
     brands:     ['Eurogros', 'Karpi', 'Brinker'],
     sitemapUrl: 'https://www.karpettenkelder.nl/sitemap.xml',
     brandKeys:  ['eurogros', 'core-by-dersimo', 'desso', 'de-poortere', 'brinker'],
-    // Prijs zit in data-prijs attribuut bij de maat-radio; de data-title
-    // benoemt de vorm ("200 x 290 rechthoek" / "… ovaal"), dus match die mee.
-    // De vorm ONTBREEKT alleen bij rechthoeken (data-title="250 x 300"): die
-    // kale variant telt als rechthoek, maar een onbekend achtervoegsel
-    // ("200 x 290 core speciale vorm") nadrukkelijk niet.
+    // Prijs zit in data-prijs attribuut bij de maat-radio; de titel benoemt
+    // de vorm ("200 x 290 rechthoek" / "… ovaal"), dus match die mee.
+    // De vorm ONTBREEKT alleen bij rechthoeken ("250 x 300"): die kale
+    // variant telt als rechthoek, maar een onbekend achtervoegsel
+    // ("200 x 290 core speciale vorm") nadrukkelijk niet. Rond heet
+    // "200 rond Ø". Zie karpettenkelderMaten voor de markup.
     getPrijs(html, w, h, shape = 'rechthoek') {
-      const maat = `${w} x ${h}`;
-      const vorm = shape === 'rechthoek' ? `(?: ${shape})?` : ` ${shape}`;
-      const m = html.match(new RegExp(`data-title="${maat}${vorm}"[\\s\\S]{0,600}?data-prijs="([\\d.,]+)"`, 'i'));
-      if (!m) return null;
-      return fmt(parsePriceStr(m[1]));
+      const wanted = shape === 'rechthoek' ? [`${w} x ${h}`, `${w} x ${h} rechthoek`]
+        : shape === 'rond' ? [`${w} rond`, `${w} x ${h} rond`]
+        : [`${w} x ${h} ${shape}`];
+      const maat = karpettenkelderMaten(html).find(m => wanted.includes(m.title));
+      return maat ? fmt(parsePriceStr(maat.prijs)) : null;
     },
     // Brand detecteren uit URL-pad
     detectBrand(url) {
@@ -322,32 +360,6 @@ const CUSTOM_SHOPS = [
       return fmt(parsePriceStr(m[1]));
     },
     detectBrand(_url) { return 'De Munk'; },
-  },
-
-  // ── kleed.nl (Lightspeed) ─────────────────────────────────────────────────
-  {
-    key:        'kleed.nl',
-    base:       'https://www.kleed.nl',
-    brands:     ['Mart Visser', 'Brinker'],
-    sitemapUrl: 'https://www.kleed.nl/sitemap.xml',
-    brandKeys:  ['mart-visser', 'karpi', 'brinker'],
-    getPrijs(html, w, h) {
-      const maat = `${w} x ${h}`;
-      // Lightspeed variant JSON: "price_incl":1299,...,"title":"Formaat: 200 x 300cm"
-      const m = html.match(new RegExp(
-        `"price_incl":([\\d.]+),"price_excl":[\\d.]+,"price_old":[\\d.]+[^}]*}[^{}]*"title":"Formaat: ${maat}\\s*cm"`,
-        'i'
-      ));
-      if (!m) return null;
-      return fmt(parsePriceStr(m[1]));
-    },
-    detectBrand(url) {
-      if (/de-munk|munk/i.test(url)) return 'De Munk';
-      if (/mart-visser/i.test(url))  return 'Mart Visser';
-      if (/karpi/i.test(url))        return 'Karpi';
-      if (/brinker/i.test(url))      return 'Brinker';
-      return null;
-    },
   },
 
   // ── homedeco.nl (maat in URL -> JSON-LD) ─────────────────────────────────
@@ -662,6 +674,10 @@ const CUSTOM_SHOPS = [
   // steeds kloppen.
   {
     key:        'onlineslaapcomfort.nl',
+    // De categorie vloerkleden is leeg en zoeken op "vloerkleed", "eurogros"
+    // of "fading world" geeft niets; de sitemap heeft geen kleed meer.
+    // Config bewaard voor als ze terugkomen.
+    retired:    '2026-12-15: verkoopt geen vloerkleden meer',
     base:       'https://www.onlineslaapcomfort.nl',
     brands:     ['Eurogros', 'Louis De Poortere'],
     sitemapUrl: 'https://www.onlineslaapcomfort.nl/media/sitemap/onlineslaapcomfort_sitemap.xml',

@@ -45,3 +45,15 @@ test('detafelaar: slugs zonder merk vallen niet weg', () => {
   assert.deepStrictEqual(filterByKeywords([url], detafelaar.brandKeys ?? []), [url]);
   assert.strictEqual(detafelaar.detectBrand(url), 'Eurogros');
 });
+
+test('kleed.nl is een Shopify-winkel en onlineslaapcomfort.nl doet niet meer mee (december 2026)', () => {
+  const { SHOPIFY_SHOPS, WOOCOMMERCE_SHOPS, RETIRED_SHOPS, ALL_SHOP_KEYS } = require('./shops');
+  const active = [...SHOPIFY_SHOPS, ...WOOCOMMERCE_SHOPS, ...CUSTOM_SHOPS];
+
+  assert.ok(SHOPIFY_SHOPS.some(s => s.key === 'kleed.nl'));
+  assert.ok(!CUSTOM_SHOPS.some(s => s.key === 'kleed.nl'));
+
+  assert.ok(RETIRED_SHOPS.some(s => s.key === 'onlineslaapcomfort.nl'));
+  assert.ok(!active.some(s => s.key === 'onlineslaapcomfort.nl'));
+  assert.ok(!ALL_SHOP_KEYS.includes('onlineslaapcomfort.nl'));
+});

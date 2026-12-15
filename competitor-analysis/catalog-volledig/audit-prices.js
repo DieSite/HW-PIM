@@ -20,7 +20,7 @@
 const path = require('path');
 const { openDb, deletePrice } = require('./storage');
 const { loadCatalog } = require('./catalog');
-const { SHOPIFY_SHOPS, WOOCOMMERCE_SHOPS, CUSTOM_SHOPS } = require('./shops');
+const { SHOPIFY_SHOPS, WOOCOMMERCE_SHOPS, CUSTOM_SHOPS, RETIRED_SHOPS } = require('./shops');
 const { isRealPrice, detectShape, modelIdentityMatches, normModel, identityOptionsFor, applyWordAliases } = require('./normalize');
 
 /**
@@ -165,8 +165,10 @@ function main() {
   }
 
   // Alle winkels, niet alleen de custom shops: ook Shopify/Woo-winkels kennen
-  // slugAliases en requireDiscriminator.
-  const shopCfgs = new Map([...SHOPIFY_SHOPS, ...WOOCOMMERCE_SHOPS, ...CUSTOM_SHOPS].map(c => [c.key, c]));
+  // slugAliases en requireDiscriminator. Ook de retired winkels: hun rijen
+  // staan nog in de SQLite, en zonder hun config (vertaaltabel) zou de audit
+  // er een willekeurig deel van afkeuren en met --fix wissen.
+  const shopCfgs = new Map([...SHOPIFY_SHOPS, ...WOOCOMMERCE_SHOPS, ...CUSTOM_SHOPS, ...RETIRED_SHOPS].map(c => [c.key, c]));
   const perShop = new Map();
   const perShopChecked = new Map();
   const bad = [];
