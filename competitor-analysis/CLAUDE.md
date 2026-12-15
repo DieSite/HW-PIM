@@ -624,6 +624,21 @@ dan eerlijk `n.v.t.` vast (geen testfout, geen stille gaten). Deze shops zijn
 dus simpelweg niet geautomatiseerd te scrapen; behandel ze als label-only,
 zoals lowik/bommel ook in de karpetten-suite grotendeels waren.
 
+**Shopify via een headless browser (december 2026).** Alle acht
+Shopify-winkels weigerden `/products.json` aan onze HTTP-client met een 429,
+ook bij één verzoek en vanaf elk IP (productie én lokaal), terwijl een
+browser dezelfde URL gewoon kreeg: 9 van de 26 winkels leverden een nacht
+niets en de verversingsgraad zakte naar 51%. `index-shops.js` haalt hun
+pagina's nu op via `browser-http.js` (gewone headless Chromium, één
+paginalaad per pagina, dezelfde pauzes en herhaalpogingen; de matching in
+`indexers/shopify.js` is ongewijzigd, die krijgt alleen een andere
+`getJson`). Dat past binnen de afspraak hieronder: geen anti-detectie, geen
+herhaald aandringen. `playwright` is daarom een gewone dependency (de
+nachtelijke run installeert `--omit=dev`), en
+`pricing:run-competitor-analysis` installeert zelf de headless Chromium in
+`competitor_pricing.browsers_path`. Gaat een winkel ook de browser weigeren,
+dan zien we dat als `❌ … HTTP 429` in de log en niet omzeilen.
+
 `catalog-volledig/data/` en `concurrenten-volledig.xlsx` zijn build-artefacten.
 
 ## `create_excel.py` is separate

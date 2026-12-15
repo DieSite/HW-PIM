@@ -255,6 +255,32 @@ test('hetdesignhuys: na een 429 wachten we minstens de Retry-After van de winkel
   assert.strictEqual(result.priced, 1);
 });
 
+test('haalt de pagina\'s op via de meegegeven getJson (de browser in de nachtelijke run)', async () => {
+  await listening;
+  const csvPath = path.join(dir, 'catalog-browser.csv');
+  fs.writeFileSync(csvPath, 'ERG1040.3,Eurogros,Acampo 2626,200 cm x 290 cm,499,Grijs');
+  const catalog = loadCatalog(csvPath);
+
+  const urls = [];
+  requested.length = 0;
+  const result = await indexShopify(openDb(), {
+    shop: 'dfmwonen.nl',
+    base: 'https://dfmwonen.nl',
+    brands: ['Eurogros'],
+    catalogModels: catalog.models,
+    bySku: catalog.bySku,
+    pageDelayMs: 0,
+    getJson: async url => {
+      urls.push(url);
+      return { products: PRODUCTS };
+    },
+  });
+
+  assert.deepStrictEqual(urls, ['https://dfmwonen.nl/products.json?limit=250&page=1']);
+  assert.strictEqual(requested.length, 0, 'de gewone HTTP-client mag niet gebruikt zijn');
+  assert.strictEqual(result.priced, 1);
+});
+
 test('retryAfterMs leest seconden en HTTP-datums', () => {
   assert.strictEqual(retryAfterMs('60'), 60_000);
   assert.strictEqual(retryAfterMs(undefined), null);

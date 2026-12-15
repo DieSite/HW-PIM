@@ -59,6 +59,10 @@ return [
     // Hitting this kills the node process mid-chain, so the whole night is lost:
     // no prices imported and no report — cheap to allow, expensive to hit.
     'scraper_timeout' => (int) env('COMPETITOR_PRICING_SCRAPER_TIMEOUT', 3600),
+    // The Shopify shops refuse plain HTTP clients with a 429 since December
+    // 2026, so their products.json is fetched through a headless Chromium.
+    // The nightly run installs it here; shared with the hordeuren analysis.
+    'browsers_path'   => env('PLAYWRIGHT_BROWSERS_PATH', base_path('competitor-analysis/.pw-browsers')),
 
     /*
     |--------------------------------------------------------------------------

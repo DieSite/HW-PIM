@@ -84,3 +84,66 @@ it('lets the nightly audit remove stale wrong couplings instead of only reportin
     expect((new ReflectionMethod($command, 'scraperArguments'))->invoke($command))
         ->toBe(['catalog-volledig/run.js', '--audit-fix']);
 });
+
+/**
+ * A bin directory with `npm` and `npx` shims that append their argv to a log
+ * (`npx` also its PLAYWRIGHT_BROWSERS_PATH), so a test can see what was
+ * installed where.
+ */
+function fakeInstallToolchain(string $log): string
+{
+    $bin = sys_get_temp_dir().'/toolchain-'.bin2hex(random_bytes(6));
+
+    mkdir($bin, 0o777, true);
+
+    foreach (['npm' => '', 'npx' => ' browsers=$PLAYWRIGHT_BROWSERS_PATH'] as $tool => $suffix) {
+        file_put_contents(
+            $bin.'/'.$tool,
+            "#!/bin/sh\necho \"{$tool} \$*{$suffix}\" >> ".escapeshellarg($log)."\n"
+        );
+
+        chmod($bin.'/'.$tool, 0o755);
+    }
+
+    return $bin;
+}
+
+function installScraperDependencies(string $dir): void
+{
+    $instance = app(RunCompetitorAnalysisCommand::class);
+
+    $instance->setOutput(new OutputStyle(new ArrayInput([]), new BufferedOutput()));
+
+    (new ReflectionMethod($instance, 'installDependencies'))->invoke($instance, $dir);
+}
+
+it('installs the dependencies again when a release has no Playwright, and always the headless Chromium', function () {
+    $log = sys_get_temp_dir().'/install-log-'.bin2hex(random_bytes(6));
+    $dir = sys_get_temp_dir().'/scraper-'.bin2hex(random_bytes(6));
+    mkdir($dir.'/node_modules/better-sqlite3', 0o777, true);
+
+    config()->set('competitor_pricing.node_bin', fakeInstallToolchain($log));
+    config()->set('competitor_pricing.browsers_path', '/srv/pw-browsers');
+
+    installScraperDependencies($dir);
+
+    expect(file($log, FILE_IGNORE_NEW_LINES))->toBe([
+        'npm install --omit=dev',
+        'npx playwright install chromium-headless-shell browsers=/srv/pw-browsers',
+    ]);
+})->skipOnWindows();
+
+it('skips the npm install when Playwright is already there', function () {
+    $log = sys_get_temp_dir().'/install-log-'.bin2hex(random_bytes(6));
+    $dir = sys_get_temp_dir().'/scraper-'.bin2hex(random_bytes(6));
+    mkdir($dir.'/node_modules/playwright', 0o777, true);
+
+    config()->set('competitor_pricing.node_bin', fakeInstallToolchain($log));
+    config()->set('competitor_pricing.browsers_path', '/srv/pw-browsers');
+
+    installScraperDependencies($dir);
+
+    expect(file($log, FILE_IGNORE_NEW_LINES))->toBe([
+        'npx playwright install chromium-headless-shell browsers=/srv/pw-browsers',
+    ]);
+})->skipOnWindows();

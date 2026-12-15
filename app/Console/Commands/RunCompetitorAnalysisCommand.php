@@ -168,15 +168,7 @@ class RunCompetitorAnalysisCommand extends Command
         }
 
         try {
-            if (! is_dir($dir.'/node_modules')) {
-                $this->info('Installing scraper dependencies (one-time)…');
-
-                // --omit=dev skips the Playwright devDependency (and its Chromium
-                // download): the `volledig` pipeline is plain Node HTTP.
-                if (! $this->process([$this->nodeBin().'/npm', 'install', '--omit=dev'], $dir, 600)) {
-                    throw new \Exception('Scraper dependencies failed to install');
-                }
-            }
+            $this->installDependencies($dir);
 
             $this->info('Running competitor scraper (this can take several minutes)…');
 
@@ -185,10 +177,11 @@ class RunCompetitorAnalysisCommand extends Command
                 $dir,
                 (int) config('competitor_pricing.scraper_timeout'),
                 [
-                    'CATALOG_CSV'  => $csv,
-                    'CATALOG_DB'   => (string) config('competitor_pricing.db_path'),
-                    'CONCURRENCY'  => (string) config('competitor_pricing.concurrency'),
-                    'REFRESH_DAYS' => (string) config('competitor_pricing.refresh_days'),
+                    'CATALOG_CSV'              => $csv,
+                    'CATALOG_DB'               => (string) config('competitor_pricing.db_path'),
+                    'CONCURRENCY'              => (string) config('competitor_pricing.concurrency'),
+                    'REFRESH_DAYS'             => (string) config('competitor_pricing.refresh_days'),
+                    'PLAYWRIGHT_BROWSERS_PATH' => $this->browsersPath(),
                 ],
             );
 
@@ -200,6 +193,39 @@ class RunCompetitorAnalysisCommand extends Command
         } finally {
             @unlink($csv);
         }
+    }
+
+    /**
+     * Install the scraper's Node dependencies and its headless Chromium.
+     *
+     * The Shopify shops are fetched through Playwright, so a release whose
+     * node_modules predates that (installed without Playwright) is installed
+     * again. --omit=dev still skips the @playwright/test runner of the
+     * hordeuren suite; `playwright` itself is a regular dependency.
+     *
+     * The Chromium install always runs: it is a no-op when the matching
+     * revision is present and picks up a newer one after a Playwright upgrade.
+     */
+    private function installDependencies(string $dir): void
+    {
+        if (! is_dir($dir.'/node_modules/playwright')) {
+            $this->info('Installing scraper dependencies…');
+
+            if (! $this->process([$this->nodeBin().'/npm', 'install', '--omit=dev'], $dir, 600)) {
+                throw new \Exception('Scraper dependencies failed to install');
+            }
+        }
+
+        $browserInstall = [$this->nodeBin().'/npx', 'playwright', 'install', 'chromium-headless-shell'];
+
+        if (! $this->process($browserInstall, $dir, 1800, ['PLAYWRIGHT_BROWSERS_PATH' => $this->browsersPath()])) {
+            throw new \Exception('Headless Chromium for the scraper failed to install');
+        }
+    }
+
+    private function browsersPath(): string
+    {
+        return (string) config('competitor_pricing.browsers_path');
     }
 
     /**

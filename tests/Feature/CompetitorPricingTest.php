@@ -1048,12 +1048,14 @@ it('ignores a competitor price the scraper has not confirmed for too long', func
 
 it('hands the configured database path to the scraper', function () {
     $dir = sys_get_temp_dir().'/cptest-scraper-'.uniqid();
-    mkdir($dir.'/node_modules', 0777, true);
+    mkdir($dir.'/node_modules/playwright', 0777, true);
     mkdir($dir.'/bin');
 
     $marker = $dir.'/catalog_db.txt';
     file_put_contents($dir.'/bin/node', "#!/bin/sh\nprintf '%s' \"\$CATALOG_DB\" > '{$marker}'\n");
     chmod($dir.'/bin/node', 0755);
+    file_put_contents($dir.'/bin/npx', "#!/bin/sh\nexit 0\n");
+    chmod($dir.'/bin/npx', 0755);
 
     $dbPath = makeScraperDb([['CPTEST-V1', 'shopa.nl', '€ 900,00']]);
 

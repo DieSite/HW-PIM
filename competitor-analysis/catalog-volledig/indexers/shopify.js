@@ -9,7 +9,7 @@
  * Retourneert { indexed: number, priced: number }.
  */
 
-const { getText, getJson, sleep } = require('../http');
+const { getText, getJson: httpGetJson, sleep } = require('../http');
 const { normBrand, normModel, parseSize, fmtEuro, extractModel, detectShape, productShape, modelIdentityMatches, sizeMatches, identityOptionsFor } = require('../normalize');
 const { upsertIndex, recordPrice } = require('../storage');
 
@@ -31,8 +31,11 @@ const { upsertIndex, recordPrice } = require('../storage');
  *                   (/collections/<handle>/products.json) i.p.v. de hele winkel
  * @param {number}   [opts.pageDelayMs] - pauze tussen pagina's
  * @param {number[]} [opts.retryDelaysMs] - wachttijden bij een mislukte pagina
+ * @param {Function} [opts.getJson] - haalt één pagina JSON op; standaard de
+ *                   gewone HTTP-client, in de nachtelijke run de browser
+ *                   (browser-http.js), omdat Shopify onze HTTP-client weigert
  */
-async function indexShopify(db, { shop, base, brands, catalogModels, bySku, requireDiscriminator, sizeAliases = [], fallbackBrand, productTags, vendorAliases = {}, collection, pageDelayMs = 300, retryDelaysMs = [30_000, 60_000, 120_000] }) {
+async function indexShopify(db, { shop, base, brands, catalogModels, bySku, requireDiscriminator, sizeAliases = [], fallbackBrand, productTags, vendorAliases = {}, collection, pageDelayMs = 300, retryDelaysMs = [30_000, 60_000, 120_000], getJson = httpGetJson }) {
   const identityOpts = { requireDiscriminator };
   const normBrands = brands.map(b => normBrand(b));
   const aliasesByBrand = new Map(Object.entries(vendorAliases)
@@ -42,7 +45,7 @@ async function indexShopify(db, { shop, base, brands, catalogModels, bySku, requ
   const listUrl = collection ? `${base}/collections/${collection}/products.json` : `${base}/products.json`;
 
   while (true) {
-    const products = await fetchPage(`${listUrl}?limit=250&page=${page}`, shop, page, retryDelaysMs);
+    const products = await fetchPage(`${listUrl}?limit=250&page=${page}`, shop, page, retryDelaysMs, getJson);
     if (!products.length) break;
 
     for (const p of products) {
@@ -145,7 +148,7 @@ async function indexShopify(db, { shop, base, brands, catalogModels, bySku, requ
  */
 const MAX_RETRY_AFTER_MS = 5 * 60_000;
 
-async function fetchPage(url, shop, page, retryDelaysMs) {
+async function fetchPage(url, shop, page, retryDelaysMs, getJson) {
   for (let attempt = 0; ; attempt++) {
     try {
       const json = await getJson(url);

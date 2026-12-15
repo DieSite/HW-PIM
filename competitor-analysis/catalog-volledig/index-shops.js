@@ -8,7 +8,9 @@
  * --reset : wis de index voor de geselecteerde shop(s) vóór het indexeren
  *
  * Strategie per platform:
- *   shopify      -> /products.json API (inclusief variantprijzen)
+ *   shopify      -> /products.json API (inclusief variantprijzen), via een
+ *                   headless browser (browser-http.js): Shopify weigert onze
+ *                   gewone HTTP-client sinds december 2026 met een 429
  *   woocommerce  -> WC Store API + per-pagina variaties-JSON
  *   custom       -> sitemap-crawl → URL-filtering → upsert in index
  *                   (prijzen worden apart gefetcht door fetch-prices.js)
@@ -25,6 +27,7 @@ const { indexUrls }   = require('./discover');
 const { SHOPIFY_SHOPS, WOOCOMMERCE_SHOPS, CUSTOM_SHOPS } = require('./shops');
 const { sleep } = require('./http');
 const { runPerShop } = require('./shop-runner');
+const { createBrowserFetcher } = require('./browser-http');
 
 const CSV_PATH = process.env.CATALOG_CSV || path.join(__dirname, '..', '..', 'HW-PIM', 'Result_6.csv');
 
@@ -118,20 +121,26 @@ async function main() {
     let result;
     try {
       if (SHOPIFY_SHOPS.includes(shopCfg)) {
-        result = await indexShopify(db, {
-          shop:          shopCfg.key,
-          base:          shopCfg.base,
-          brands:        shopCfg.brands,
-          catalogModels: catalog.models,
-          bySku:         catalog.bySku,
-          requireDiscriminator: shopCfg.requireDiscriminator,
-          sizeAliases:   shopCfg.sizeAliases,
-          fallbackBrand: shopCfg.fallbackBrand,
-          productTags:   shopCfg.productTags,
-          vendorAliases: shopCfg.vendorAliases,
-          collection:    shopCfg.collection,
-          pageDelayMs:   shopCfg.pageDelayMs,
-        });
+        const fetcher = createBrowserFetcher();
+        try {
+          result = await indexShopify(db, {
+            shop:          shopCfg.key,
+            base:          shopCfg.base,
+            brands:        shopCfg.brands,
+            catalogModels: catalog.models,
+            bySku:         catalog.bySku,
+            requireDiscriminator: shopCfg.requireDiscriminator,
+            sizeAliases:   shopCfg.sizeAliases,
+            fallbackBrand: shopCfg.fallbackBrand,
+            productTags:   shopCfg.productTags,
+            vendorAliases: shopCfg.vendorAliases,
+            collection:    shopCfg.collection,
+            pageDelayMs:   shopCfg.pageDelayMs,
+            getJson:       fetcher.getJson,
+          });
+        } finally {
+          await fetcher.close();
+        }
         console.log(`  ✅ ${result.indexed} producten geïndexeerd, ${result.priced} prijzen opgeslagen`);
 
       } else if (WOOCOMMERCE_SHOPS.includes(shopCfg)) {
