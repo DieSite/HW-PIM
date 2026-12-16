@@ -4,6 +4,7 @@ namespace App\Console\Commands;
 
 use App\Models\Product;
 use App\Services\EurogrosOmschrParser;
+use App\Services\ExternalSystems\ExternalRequestRecorder;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Event;
 use Storage;
@@ -31,7 +32,7 @@ class ImportEurogrosEan extends Command
      */
     public function handle(): void
     {
-        $content = Storage::disk('sftp')->get(self::FILE);
+        $content = app(ExternalRequestRecorder::class)->measure('eurogros', fn (): ?string => Storage::disk('sftp')->get(self::FILE));
         $count = substr_count($content, "\n");
         // Convert string to a stream so fgetcsv can read it
         $stream = fopen('php://temp', 'r+');

@@ -2,10 +2,13 @@
 
 namespace App\Jobs;
 
-use Diesite\Monitor\Monitor;
-use Illuminate\Support\Str;
 use App\Imports\EurogrosVoorraadImport;
+use App\Jobs\Middleware\DisconnectsIdleRedis;
+use App\Models\IntegrationRun;
+use App\Services\ExternalSystems\ExternalRequestRecorder;
+use App\Services\SupplierStockSummary;
 use Carbon\CarbonImmutable;
+use Diesite\Monitor\Monitor;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Bus\Dispatchable;
@@ -14,10 +17,10 @@ use Illuminate\Queue\Middleware\WithoutOverlapping;
 use Illuminate\Queue\SerializesModels;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 use Sentry;
 use Throwable;
-use App\Jobs\Middleware\DisconnectsIdleRedis;
 
 class ImportVoorraadEurogrosJob implements ShouldQueue
 {
@@ -56,11 +59,16 @@ class ImportVoorraadEurogrosJob implements ShouldQueue
         Log::info('ImportVoorraadEurogrosJob: starting (attempt '.$this->attempts().')');
 
         try {
-            if (! $this->pullFromSftp()) {
-                throw new RuntimeException('Remote file not found on SFTP: /Voorraad/Voorraadlijst/Voorraad_Eurogros.csv');
-            }
+            IntegrationRun::track('eurogros', function (): array {
+                if (! $this->pullFromSftp()) {
+                    throw new RuntimeException('Remote file not found on SFTP: /Voorraad/Voorraadlijst/Voorraad_Eurogros.csv');
+                }
 
-            $this->importData();
+                $summary = app(SupplierStockSummary::class)->forEurogros((string) Storage::disk('local')->get($this->path));
+                $this->importData();
+
+                return $summary;
+            });
         } catch (Throwable $e) {
             Sentry::withScope(function ($scope) use ($e): void {
                 $scope->setContext('eurogros_import', [
@@ -101,10 +109,11 @@ class ImportVoorraadEurogrosJob implements ShouldQueue
         $sftp = Storage::disk('sftp');
         $local = Storage::disk('local');
         $remotePath = '/Voorraad/Voorraadlijst/Voorraad_Eurogros.csv';
+        $recorder = app(ExternalRequestRecorder::class);
 
-        if ($sftp->exists($remotePath)) {
+        if ($recorder->measure('eurogros', fn (): bool => $sftp->exists($remotePath))) {
             Log::info('ImportVoorraadEurogrosJob: downloading file from SFTP');
-            $content = $sftp->get($remotePath);
+            $content = $recorder->measure('eurogros', fn (): ?string => $sftp->get($remotePath));
             $local->put($this->path, $content);
 
             return true;

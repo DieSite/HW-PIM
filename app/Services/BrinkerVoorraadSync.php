@@ -30,7 +30,7 @@ class BrinkerVoorraadSync
 
     /**
      * @param  list<array<string, mixed>>  $brinkerProducts  As returned by BrinkerApiClient::products()
-     * @return array{brinker_products: int, matched_eans: int, unmatched_eans: int, updated: int, zeroed: int, wc_synced_parents: int}
+     * @return array{brinker_products: int, in_stock_products: int, total_stock: int, matched_eans: int, unmatched_eans: int, updated: int, zeroed: int, wc_synced_parents: int}
      */
     public function sync(array $brinkerProducts, bool $forceWooCommerceSync = false): array
     {
@@ -73,8 +73,12 @@ class BrinkerVoorraadSync
 
         $matchedEans = $matched->map(fn (Product $product): string => self::ean($product))->unique()->count();
 
+        $quantities = array_map(self::freeQuantity(...), $brinkerProducts);
+
         return [
             'brinker_products'  => count($brinkerProducts),
+            'in_stock_products' => count(array_filter($quantities)),
+            'total_stock'       => array_sum($quantities),
             'matched_eans'      => $matchedEans,
             'unmatched_eans'    => count($stockByEan) - $matchedEans,
             'updated'           => $updated,
@@ -101,11 +105,20 @@ class BrinkerVoorraadSync
                 continue;
             }
 
-            $quantity = max(0, (int) floor((float) ($brinkerProduct['free_qty'] ?? 0)));
-            $stock[$barcode] = max($stock[$barcode] ?? 0, $quantity);
+            $stock[$barcode] = max($stock[$barcode] ?? 0, self::freeQuantity($brinkerProduct));
         }
 
         return $stock;
+    }
+
+    /**
+     * A product's free stock in whole pieces, never negative.
+     *
+     * @param  array<string, mixed>  $brinkerProduct
+     */
+    private static function freeQuantity(array $brinkerProduct): int
+    {
+        return max(0, (int) floor((float) ($brinkerProduct['free_qty'] ?? 0)));
     }
 
     /**

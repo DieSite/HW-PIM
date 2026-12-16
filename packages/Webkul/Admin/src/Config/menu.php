@@ -257,6 +257,13 @@ return [
         'sort'       => 14,
         'icon'       => 'icon-product',
     ],
+    [
+        'key'        => 'tools.external-systems',
+        'name'       => 'Externe koppelingen',
+        'route'      => 'admin.tools.external-systems.index',
+        'sort'       => 14,
+        'icon'       => 'icon-product',
+    ],
 
     /**
      * Custom Bol Com Credentials

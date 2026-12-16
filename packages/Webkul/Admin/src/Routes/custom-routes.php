@@ -15,6 +15,7 @@ use App\Http\Controllers\Tools\DeliveryTimesController;
 use App\Http\Controllers\Tools\DropboxController;
 use App\Http\Controllers\Tools\ErroredProductsController;
 use App\Http\Controllers\Tools\EurgrosController;
+use App\Http\Controllers\Tools\ExternalSystemsController;
 use App\Http\Controllers\Tools\HordeurenAnalysisController;
 use App\Http\Controllers\Tools\ProductHWStockEditorController;
 use App\Http\Controllers\Tools\ProductStockEditorController;
@@ -104,6 +105,8 @@ Route::group(['middleware' => ['web', 'admin']], function () {
         Route::post('/dropbox/connect', [DropboxController::class, 'connect'])->name('admin.tools.dropbox.connect');
         Route::get('/dropbox/callback', [DropboxController::class, 'callback'])->name('admin.tools.dropbox.callback');
         Route::post('/dropbox/disconnect', [DropboxController::class, 'disconnect'])->name('admin.tools.dropbox.disconnect');
+
+        Route::get('/externe-koppelingen', [ExternalSystemsController::class, 'index'])->name('admin.tools.external-systems.index');
     });
 
     Route::prefix('custom')->group(function () {

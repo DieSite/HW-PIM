@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tools;
 
 use App\Http\Controllers\Controller;
+use App\Services\ExternalSystems\ExternalRequestRecorder;
 use Storage;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -12,7 +13,7 @@ class EurgrosController extends Controller
 
     public function downloadVoorraadlijst(): StreamedResponse
     {
-        $stream = Storage::disk('sftp')->readStream(self::FILE);
+        $stream = app(ExternalRequestRecorder::class)->measure('eurogros', fn (): mixed => Storage::disk('sftp')->readStream(self::FILE));
 
         return new StreamedResponse(function () use ($stream) {
             fpassthru($stream); // Schrijft de stream direct naar output

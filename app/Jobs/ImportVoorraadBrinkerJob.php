@@ -4,7 +4,9 @@ namespace App\Jobs;
 
 use App\Clients\BrinkerApiClient;
 use App\Jobs\Middleware\DisconnectsIdleRedis;
+use App\Models\IntegrationRun;
 use App\Services\BrinkerVoorraadSync;
+use App\Services\SupplierStockSummary;
 use Diesite\Monitor\Monitor;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -52,7 +54,13 @@ class ImportVoorraadBrinkerJob implements ShouldQueue
     {
         Log::info('ImportVoorraadBrinkerJob: starting (attempt '.$this->attempts().')');
 
-        $summary = $sync->sync($client->products(), $this->forceWooCommerceSync);
+        $summary = [];
+
+        IntegrationRun::track('brinker', function () use ($client, $sync, &$summary): array {
+            $summary = $sync->sync($client->products(), $this->forceWooCommerceSync);
+
+            return SupplierStockSummary::fromBrinker($summary);
+        });
 
         Log::info('ImportVoorraadBrinkerJob: completed', $summary);
     }

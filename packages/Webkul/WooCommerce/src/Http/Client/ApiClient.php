@@ -2,7 +2,9 @@
 
 namespace Webkul\WooCommerce\Http\Client;
 
+use App\Services\ExternalSystems\ExternalRequestRecorder;
 use Illuminate\Http\Client\Response;
+use Illuminate\Support\Str;
 use Sentry\State\Scope;
 use Webkul\WooCommerce\Traits\RestApiEndpointsTrait;
 
@@ -15,9 +17,9 @@ class ApiClient
 
     public const WORD_PRESS_END_POINT = ['getACFField', 'addMedia', 'getMedia'];
 
-    private static array $versionCache = [];
-
     protected $ch;
+
+    private static array $versionCache = [];
 
     /**
      * Request.
@@ -70,6 +72,7 @@ class ApiClient
         $this->setDefaultCurlSettings();
 
         // Get response.
+        $startedAt = hrtime(true);
         $response = $this->createResponse();
 
         // Check for cURL errors.
@@ -79,6 +82,8 @@ class ApiClient
         }
 
         \curl_close($this->ch);
+
+        $this->recordCall($response, ExternalRequestRecorder::elapsedMs($startedAt));
 
         return $response;
     }
@@ -285,5 +290,26 @@ class ApiClient
     protected function isSsl()
     {
         return \substr($this->url, 0, 8) === 'https://';
+    }
+
+    /**
+     * Count the call for Tools → Externe koppelingen: no response or a 4xx/5xx
+     * counts as a failure.
+     *
+     * @param  array<string, mixed>  $response
+     */
+    private function recordCall(array $response, int $durationMs): void
+    {
+        $code = (int) ($response['code'] ?? 0);
+        $successful = $code > 0 && $code < 400;
+        $error = null;
+
+        if (! $successful) {
+            $error = $code === 0
+                ? 'Geen verbinding: '.($response['error'] ?? 'onbekende fout')
+                : 'HTTP '.$code.': '.Str::limit((string) ($response['message'] ?? ''), 200);
+        }
+
+        app(ExternalRequestRecorder::class)->record('woocommerce', $successful, $durationMs, $code ?: null, $error);
     }
 }

@@ -87,7 +87,7 @@ it('writes brinker stock to every product with the ean and pushes it to woocomme
     expect($rug->fresh()->values['common']['voorraad_brinker'])->toBe(7)
         ->and($twin->fresh()->values['common']['voorraad_brinker'])->toBe(7)
         ->and($other->fresh()->values['common'])->not->toHaveKey('voorraad_brinker')
-        ->and($summary)->toBe(['brinker_products' => 2, 'matched_eans' => 1, 'unmatched_eans' => 1, 'updated' => 2, 'zeroed' => 0, 'wc_synced_parents' => 0]);
+        ->and($summary)->toBe(['brinker_products' => 2, 'in_stock_products' => 2, 'total_stock' => 8, 'matched_eans' => 1, 'unmatched_eans' => 1, 'updated' => 2, 'zeroed' => 0, 'wc_synced_parents' => 0]);
 
     Queue::assertPushed(SyncWooCommerceStockJob::class, function (SyncWooCommerceStockJob $job) use ($rug): bool {
         $update = collect($job->updates)->firstWhere('sku', $rug->sku);
@@ -196,4 +196,16 @@ it('passes the force option from the command to the job', function () {
     $this->artisan('import:brinker-voorraad', ['--force-wc-sync' => true])->assertSuccessful();
 
     Queue::assertPushed(ImportVoorraadBrinkerJob::class, fn (ImportVoorraadBrinkerJob $job): bool => $job->forceWooCommerceSync);
+});
+
+it('sums the free stock of every brinker product in its summary', function () {
+    $summary = app(BrinkerVoorraadSync::class)->sync([
+        brinkerApiProduct('8719612204554', 7),
+        brinkerApiProduct('8719612204554', 3),
+        brinkerApiProduct('8719612024497', 2.9),
+        brinkerApiProduct('00008522', 0),
+        brinkerApiProduct('00008523', -4),
+    ]);
+
+    expect($summary)->toMatchArray(['brinker_products' => 5, 'in_stock_products' => 3, 'total_stock' => 12]);
 });

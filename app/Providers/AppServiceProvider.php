@@ -6,6 +6,7 @@ use App\Enums\ProductKind;
 use App\Exceptions\Handler;
 use App\Jobs\Middleware\ThrottlesWooCommerceSync;
 use App\Jobs\SyncCategoryToWooCommerceJob;
+use App\Listeners\RecordExternalRequest;
 use App\Models\Product;
 use App\Monitor\AlertFailedJob;
 use App\Monitor\HorizonQueueStats;
@@ -19,6 +20,8 @@ use App\Services\WooCommerce\WooCommerceSyncQueueWorkloadRepository;
 use Diesite\Monitor\Metrics\QueueStats;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Client\Events\ConnectionFailed;
+use Illuminate\Http\Client\Events\ResponseReceived;
 use Illuminate\Queue\Events\JobFailed as QueueJobFailed;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Event;
@@ -104,6 +107,12 @@ class AppServiceProvider extends ServiceProvider
         });
 
         Event::listen(QueueJobFailed::class, [AlertFailedJob::class, 'handle']);
+
+        /**
+         * Every outgoing HTTP call is counted for Tools → Externe koppelingen.
+         */
+        Event::listen(ResponseReceived::class, [RecordExternalRequest::class, 'handleResponse']);
+        Event::listen(ConnectionFailed::class, [RecordExternalRequest::class, 'handleFailure']);
 
         /**
          * A category saved in the admin is created in WooCommerce straight

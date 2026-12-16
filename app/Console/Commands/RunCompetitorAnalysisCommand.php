@@ -3,6 +3,8 @@
 namespace App\Console\Commands;
 
 use App\Jobs\Concerns\HordeurenScraperEnvironment;
+use App\Models\CompetitorPrice;
+use App\Models\IntegrationRun;
 use App\Models\ProductPriceHistory;
 use App\Services\CompetitorCatalogExporter;
 use Diesite\Monitor\Monitor;
@@ -36,10 +38,12 @@ class RunCompetitorAnalysisCommand extends Command
         }
 
         $startedAt = now();
+        $run = IntegrationRun::start('competitors');
 
         try {
             if (! $this->option('skip-scrape') && ! $this->runScraper()) {
                 Monitor::negative('Concurrentieanalyse mislukt', 'De scraper is niet afgerond', '💶');
+                $run->fail('De scraper is niet afgerond.');
 
                 return self::FAILURE;
             }
@@ -51,16 +55,25 @@ class RunCompetitorAnalysisCommand extends Command
 
             if ($exitCode !== self::SUCCESS) {
                 Monitor::negative('Concurrentieanalyse mislukt', 'Import van concurrentprijzen is mislukt', '💶');
+                $run->fail('De import van de concurrentprijzen is mislukt.');
 
                 return $exitCode;
             }
 
-            $this->reportToMonitor($startedAt);
+            $changes = $this->priceChanges($startedAt);
+            $run->succeed([
+                'prijzen_bijgewerkt' => CompetitorPrice::query()->where('scraped_at', '>=', $startedAt)->count(),
+                'prijzen_omlaag'     => $changes['down'],
+                'prijzen_omhoog'     => $changes['up'],
+            ]);
+
+            $this->reportToMonitor($changes);
             $this->mailReport($startedAt);
 
             return $exitCode;
         } catch (\Throwable $e) {
             Monitor::negative('Concurrentieanalyse mislukt', Str::limit($e->getMessage(), 120), '💶');
+            $run->fail($e->getMessage());
 
             throw $e;
         }
@@ -82,18 +95,30 @@ class RunCompetitorAnalysisCommand extends Command
     }
 
     /**
-     * Push the run's price movement to the DieSite TV board.
+     * How many of our prices this run lowered and raised.
+     *
+     * @return array{down: int, up: int}
      */
-    private function reportToMonitor(Carbon $startedAt): void
+    private function priceChanges(Carbon $startedAt): array
     {
         $changes = ProductPriceHistory::query()
             ->where('changed_at', '>=', $startedAt)
             ->selectRaw('SUM(new_price < old_price) as down, SUM(new_price > old_price) as up')
             ->first();
 
+        return ['down' => (int) $changes?->down, 'up' => (int) $changes?->up];
+    }
+
+    /**
+     * Push the run's price movement to the DieSite TV board.
+     *
+     * @param  array{down: int, up: int}  $changes
+     */
+    private function reportToMonitor(array $changes): void
+    {
         Monitor::positive(
             'Concurrentieanalyse klaar',
-            sprintf('%d prijzen omlaag · %d prijzen omhoog', (int) $changes?->down, (int) $changes?->up),
+            sprintf('%d prijzen omlaag · %d prijzen omhoog', $changes['down'], $changes['up']),
             '💶'
         );
     }
