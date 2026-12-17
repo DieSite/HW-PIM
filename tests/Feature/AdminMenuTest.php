@@ -75,3 +75,25 @@ it('still respects the permissions of the role', function () {
 
     expect(menuNames(AdminMenu::SIMPLE))->toBe(['Producten']);
 });
+
+it('opens a group with sub-items inline on click unless the group is the current one', function () {
+    $this->actingAs(Admin::factory()->create(), 'admin');
+
+    $toolsToggle = '/href="'.preg_quote(route('admin.tools.product-stock-editor.index'), '/').'"[^>]*data-submenu-toggle/';
+
+    $dashboard = $this->withCookie(AdminMenu::cookieName(), AdminMenu::FULL)
+        ->get(route('admin.dashboard.index'))
+        ->assertOk()
+        ->assertSee('Externe koppelingen')
+        ->getContent();
+
+    expect($dashboard)->toMatch($toolsToggle)
+        ->not->toContain('group-hover/item:group-[.inactive]/item:grid!');
+
+    $toolsPage = $this->withCookie(AdminMenu::cookieName(), AdminMenu::FULL)
+        ->get(route('admin.tools.external-systems.index'))
+        ->assertOk()
+        ->getContent();
+
+    expect($toolsPage)->not->toMatch($toolsToggle);
+});
