@@ -98,6 +98,9 @@ class Exporter extends AbstractExporter
 
     public const ACTION_FROM = 'wordpress';
 
+    /** The PIM attribute and the shop's variation meta key alike. */
+    public const ADVICE_PRICE_META_KEY = 'adviesverkoopprijs';
+
     public ?array $credential = null;
 
     public string $channel = '';
@@ -367,6 +370,7 @@ class Exporter extends AbstractExporter
             $meta[] = ['key' => 'is_hw_voorraad', 'value' => $uitverkoop > 0 ? 'yes' : 'no'];
             $meta[] = ['key' => 'afhaalkorting_price', 'value' => $discounted];
             $meta[] = ['key' => DeliveryTimeService::ATTRIBUTE, 'value' => (string) ($item['values']['common'][DeliveryTimeService::ATTRIBUTE] ?? '')];
+            $meta[] = ['key' => self::ADVICE_PRICE_META_KEY, 'value' => $this->advicePriceValue($item)];
             $parent = Product::find($formatted['parent_id']);
             if (! is_array($parent->values)) {
                 $values = json_decode($parent->values ?? '', true);
@@ -1154,6 +1158,18 @@ class Exporter extends AbstractExporter
         $value = preg_replace('/\s+/u', ' ', $value);
 
         return trim((string) $value);
+    }
+
+    /**
+     * The adviesverkoopprijs of a variant, which the shop shows struck through
+     * next to our own price. Always sent: WooCommerce keeps a meta key the
+     * request leaves out, so a variant without one gets an empty value.
+     */
+    protected function advicePriceValue(array $item): string
+    {
+        $price = $item['values']['common'][self::ADVICE_PRICE_META_KEY][$this->currency] ?? null;
+
+        return is_numeric($price) && $price > 0 ? number_format((float) $price, 2, '.', '') : '';
     }
 
     protected function getAttributeCodesFromType(string $type): array
