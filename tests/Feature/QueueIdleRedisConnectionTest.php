@@ -96,7 +96,13 @@ it('runs the next job after the horizon connection sat idle past the Redis timeo
         ->and(reservedIdleRedisJobs($queue))->toBe(0);
 });
 
-it('reproduces the production loss: a job popped over a dead horizon connection stays reserved without running', function () {
+/**
+ * On laravel/framework 13.39 this lost the job: it stayed reserved without
+ * running. Newer releases reconnect and retry a Redis command that hits
+ * a closed socket, so the job runs even when RefreshIdleRedisConnections had
+ * no reason to refresh the sockets first.
+ */
+it('runs a job popped over a dead horizon connection the worker did not refresh', function () {
     $queue = bootIdleRedisQueue();
 
     Queue::connection(IDLE_REDIS_CONNECTION)->push(new AttemptCappedProbeJob(), '', $queue);
@@ -113,6 +119,6 @@ it('reproduces the production loss: a job popped over a dead horizon connection 
 
     runOneIdleRedisJob($queue);
 
-    expect(AttemptCappedProbeJob::$handled)->toBe(1)
-        ->and(reservedIdleRedisJobs($queue))->toBe(1);
+    expect(AttemptCappedProbeJob::$handled)->toBe(2)
+        ->and(reservedIdleRedisJobs($queue))->toBe(0);
 });
